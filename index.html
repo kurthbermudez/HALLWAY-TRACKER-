@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -59,11 +60,10 @@
             color: white;
         }
 
-        video {
+        #reader {
             width: 280px;
             max-width: 100%;
-            border-radius: 10px;
-            background: black;
+            margin: auto;
         }
 
         table {
@@ -102,7 +102,7 @@
 
     <h3>Barcode Scanner</h3>
 
-    <video id="camera" autoplay playsinline></video>
+    <div id="reader"></div>
 
     <br>
 
@@ -163,53 +163,30 @@
 
 </div>
 
-<script>
+<!-- BARCODE SCANNER LIBRARY -->
+<script src="https://unpkg.com/html5-qrcode"></script>
 
+<script>
 
 // REGISTERED STUDENTS
 
 let students = [
     {
-        LRN: "136459140071",
-        name: "Mark Laudit"
+        LRN: "PUT_LRN_HERE",
+        name: "STUDENT NAME"
     },
     {
-        LRN: "119789100074",
-        name: "Gelo Gonzales"
+        LRN: "PUT_LRN_HERE",
+        name: "STUDENT NAME"
     },
     {
-        LRN: "403002150155",
-        name: "Sean Peraman"
-    },
-    {
-        LRN: "109367140064",
-        name: "John Klein"
-    },
-    {
-        LRN: "109318140208",
-        name: "Stepen Alpajora"
-    },
-    {
-        LRN: "109309140007",
-        name: "Nico Dolatre"
-    },
-    {
-        LRN: "109368140074",
-        name: "Kristine Bermeo"
-    },
-    {
-        LRN: "109308140104",
-        name: "Sheinna Pescones"
-    },
-    {
-        LRN: "109309140006",
-        name: "Ju De Guzman"
-    },
-    {
-        LRN: "109309140017",
-        name: "Aj Beltran"
+        LRN: "PUT_LRN_HERE",
+        name: "STUDENT NAME"
     }
 ];
+
+// Replace the sample entries with your
+// authorized student records.
 
 // LOAD SAVED RECORDS
 
@@ -217,9 +194,7 @@ let attendance = JSON.parse(
     localStorage.getItem("attendance")
 ) || [];
 
-let stream = null;
-let detector = null;
-let scanning = false;
+let scanner = null;
 let lastScanned = "";
 
 // FIND STUDENT
@@ -283,8 +258,10 @@ function timeIn() {
     }
 
     let existing = attendance.find(function(item) {
+
         return item.LRN === student.LRN &&
                item.timeOut === "";
+
     });
 
     if (existing) {
@@ -308,6 +285,7 @@ function timeIn() {
     document.getElementById("studentLRN").value = "";
     document.getElementById("studentName").value = "";
 
+    lastScanned = "";
 }
 
 // TIME OUT
@@ -342,6 +320,7 @@ function timeOut() {
     document.getElementById("studentLRN").value = "";
     document.getElementById("studentName").value = "";
 
+    lastScanned = "";
 }
 
 // START CAMERA
@@ -349,146 +328,117 @@ function timeOut() {
 async function startCamera() {
 
     let status = document.getElementById("status");
-    let video = document.getElementById("camera");
-
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-
-        status.innerText =
-            "Camera requires HTTPS or a supported browser.";
-
-        return;
-    }
 
     try {
 
-        if (!("BarcodeDetector" in window)) {
+        if (!window.Html5Qrcode) {
 
             status.innerText =
-                "Barcode scanning is not supported by this browser.";
+                "Scanner library not loaded. Check your internet.";
 
             return;
         }
 
-        detector = new BarcodeDetector({
+        if (scanner && scanner.isScanning) {
+            return;
+        }
 
-            formats: [
-                "qr_code",
-                "code_128",
-                "ean_13"
-            ]
+        scanner = new Html5Qrcode("reader");
 
-        });
+        status.innerText = "Starting camera...";
 
-        stream = await navigator.mediaDevices.getUserMedia({
+        await scanner.start(
 
-            video: {
-                facingMode: "environment"
+            { facingMode: "environment" },
+
+            {
+                fps: 10,
+
+                qrbox: {
+                    width: 250,
+                    height: 120
+                },
+
+                formatsToSupport: [
+                    Html5QrcodeSupportedFormats.CODE_128,
+                    Html5QrcodeSupportedFormats.EAN_13,
+                    Html5QrcodeSupportedFormats.QR_CODE
+                ]
             },
 
-            audio: false
+            function(decodedText) {
 
-        });
+                if (decodedText === lastScanned) {
+                    return;
+                }
 
-        video.srcObject = stream;
+                lastScanned = decodedText;
 
-        await video.play();
+                document.getElementById("studentLRN").value =
+                    decodedText;
 
-        scanning = true;
-        lastScanned = "";
+                let student = findStudent();
 
-        status.innerText =
-            "Camera is working! Scanning barcode...";
+                if (student) {
 
-        scanBarcode();
+                    status.innerText =
+                        "Student found: " + student.name;
 
-    }
+                } else {
 
-    catch(error) {
-
-        status.innerText = "Camera Error: " + error.name;
-
-    }
-
-}
-
-// SCAN BARCODE
-
-async function scanBarcode() {
-
-    if (!scanning) return;
-
-    try {
-
-        let video = document.getElementById("camera");
-
-        if (video.readyState >= 2) {
-
-            let codes = await detector.detect(video);
-
-            if (codes.length > 0) {
-
-                let code = codes[0].rawValue;
-
-                if (code !== lastScanned) {
-
-                    document.getElementById("studentLRN").value = code;
-
-                    let student = findStudent();
-
-                    if (student) {
-
-                        document.getElementById("status").innerText =
-                            "Student found: " + student.name;
-
-                    } else {
-
-                        document.getElementById("status").innerText =
-                            "Student is not registered!";
-
-                    }
-
-                    lastScanned = code;
+                    status.innerText =
+                        "Student is not registered!";
 
                 }
 
+            },
+
+            function(errorMessage) {
+                // Continue scanning.
             }
 
-        }
+        );
+
+        status.innerText =
+            "Camera is active. Scan a barcode.";
 
     }
 
     catch(error) {
-        console.log(error);
-    }
 
-    if (scanning) {
-        setTimeout(scanBarcode, 500);
+        status.innerText =
+            "Camera Error: " + error;
+
     }
 
 }
 
 // STOP CAMERA
 
-function stopCamera() {
+async function stopCamera() {
 
-    scanning = false;
+    if (scanner && scanner.isScanning) {
 
-    if (stream) {
+        try {
 
-        stream.getTracks().forEach(function(track) {
-            track.stop();
-        });
+            await scanner.stop();
+            scanner.clear();
 
-        stream = null;
+        }
+
+        catch(error) {
+
+            console.log(error);
+
+        }
+
     }
 
-    document.getElementById("camera").srcObject = null;
+    scanner = null;
+    lastScanned = "";
 
     document.getElementById("status").innerText =
         "Camera stopped.";
-
-    lastScanned = "";
 
 }
 
@@ -518,7 +468,10 @@ function clearRecords() {
 
 document.getElementById("studentLRN").addEventListener(
     "input",
-    findStudent
+    function() {
+        lastScanned = "";
+        findStudent();
+    }
 );
 
 // DISPLAY SAVED RECORDS
