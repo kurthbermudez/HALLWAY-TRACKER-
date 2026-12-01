@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -56,6 +57,11 @@
 
         .clear {
             background: red;
+            color: white;
+        }
+
+        .export {
+            background: blue;
             color: white;
         }
 
@@ -155,6 +161,10 @@
     </table>
 
     <br>
+
+    <button class="export" onclick="exportRecords()">
+        EXPORT RECORDS
+    </button>
 
     <button class="clear" onclick="clearRecords()">
         CLEAR RECORDS
@@ -438,6 +448,55 @@ async function stopCamera() {
 
     document.getElementById("status").innerText =
         "Camera stopped.";
+
+}
+
+// EXPORT RECORDS
+
+function exportRecords() {
+
+    if (attendance.length === 0) {
+        alert("No records to export!");
+        return;
+    }
+
+    let csv = "Student LRN,Name,Time In,Time Out\n";
+
+    attendance.forEach(function(student) {
+
+        let values = [
+            student.LRN,
+            student.name,
+            student.timeIn,
+            student.timeOut || "Not yet"
+        ];
+
+        let row = values.map(function(value) {
+            return '"' + String(value).replace(/"/g, '""') + '"';
+        }).join(",");
+
+        csv += row + "\n";
+
+    });
+
+    let blob = new Blob([csv], {
+        type: "text/csv;charset=utf-8;"
+    });
+
+    let url = URL.createObjectURL(blob);
+
+    let link = document.createElement("a");
+
+    link.href = url;
+    link.download = "Hallway_Tracker_Records.csv";
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+
+    alert("Records exported successfully!");
 
 }
 
